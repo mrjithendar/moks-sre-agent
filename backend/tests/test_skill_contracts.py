@@ -12,6 +12,7 @@ from moks.skills.validate import errors, validate
 from tests.conftest import login, make_user
 from tests.test_investigation_graph import cluster, finished, start  # noqa: F401
 from moks.orchestrator.engine import Investigator
+from moks.orchestrator.evidence import LIVE
 
 
 def skill(steps):
@@ -84,7 +85,7 @@ async def setup(client):
     iid = await start(client, "why is checkout crashing")
     await Investigator(iid, "t").run()
     async with session_scope() as db:
-        ref = (await db.execute(select(Evidence.ref).where(Evidence.investigation_id == iid, Evidence.ok.is_(True), Evidence.tool != "kb_search"))).scalars().first()  # live evidence: documentation cannot back a proposal
+        ref = (await db.execute(select(Evidence.ref).where(Evidence.investigation_id == iid, Evidence.kind.in_(LIVE)))).scalars().first()  # what the API accepts; rows come in any order
     author = f"a-{uuid.uuid4().hex[:6]}@example.com"
     await make_user(author, ["admin"])
     return iid, ref, author, await login(client, author)
