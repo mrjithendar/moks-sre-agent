@@ -24,13 +24,6 @@ else
 fi
 k rollout status deploy/moks-terminal --timeout=180s
 
-# Session pods pull moks-terminal:latest from Harbor with harbor-pull (miniKube deploy/minikube/harbor/registry.py).
-if [[ -z "$(kc -n "$TERMINALS" get secret harbor-pull --ignore-not-found -o name)" ]]; then
-  python3 "${MINIKUBE_DIR:-$(dirname "$(dirname "$HERE")")/miniKube}/deploy/minikube/harbor/registry.py" pull-secrets --context "$CONTEXT" --namespace "$TERMINALS"
-  kc -n "$TERMINALS" get secret harbor-pull >/dev/null
-fi
-echo "→ harbor-pull is in place"
-
 # terminal.use belongs to the terminal role alone, so admins need this too. Without it the page has no
 # "Open a terminal" form. The API image holds the moks CLI and the database URL it needs.
 k exec deploy/moks-api -c api -- moks grant "$EMAIL" "terminal:$ENVIRONMENT:*"

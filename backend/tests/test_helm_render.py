@@ -310,7 +310,7 @@ def test_a_bad_digest_no_image_or_no_profile_is_refused():
         render("values.yaml", "terminal.enabled=true", "terminal.image.digest=sha256:" + "a" * 64)
 
 
-def test_mk4_pulls_every_moks_image_from_harbor_as_latest():
+def test_mk4_pulls_every_moks_image_from_ghcr_as_latest():
     docs = render("values-hetzner.yaml")
     images, secrets = set(), set()
     for doc in docs:
@@ -322,17 +322,17 @@ def test_mk4_pulls_every_moks_image_from_harbor_as_latest():
             for env in container.get("env", []):
                 if env["name"] == "MOKS_TERMINAL_IMAGE":
                     images.add(env["value"])
-            if "/jithendar/moks" in container["image"]:
+            if "/mrjithendar/moks" in container["image"]:
                 images.add(container["image"])
                 secrets.add(tuple(s["name"] for s in pod.get("imagePullSecrets", [])))
-    assert images and all(i.startswith("registry.jithendar.com/jithendar/moks") and i.endswith(":latest") for i in images), images
-    assert "registry.jithendar.com/jithendar/moks-terminal:latest" in images
-    assert secrets == {("harbor-pull",)}
+    assert images and all(i.startswith("ghcr.io/mrjithendar/moks") and i.endswith(":latest") for i in images), images
+    assert "ghcr.io/mrjithendar/moks-terminal:latest" in images
+    assert secrets == {()}   # public images: no pull secret
     assert not any("dkr.ecr" in str(doc) or "ecr-pull" in str(doc) for doc in docs)
 
 
 def test_mk4_opts_into_the_terminal_with_https_only():
-    """mk4 runs terminals: moks-terminal:latest from Harbor, one read-only profile, and egress to public HTTPS only."""
+    """mk4 runs terminals: moks-terminal:latest from ghcr.io, one read-only profile, and egress to public HTTPS only."""
     docs = render("values-hetzner.yaml")
     assert not [d for d in docs if d["kind"] == "Namespace"]   # sessions run in moks-sre itself
     policy = of(docs, "NetworkPolicy", "terminals")["spec"]

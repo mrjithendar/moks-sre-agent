@@ -21,8 +21,6 @@ spec:
     - server: https://kubernetes.default.svc
       namespace: velero                # Roles for MOKS to use Velero, when velero.enabled is true
     - server: https://kubernetes.default.svc
-      namespace: harbor               # Role for secret sync (secretsSync.namespaces)
-    - server: https://kubernetes.default.svc
       namespace: monitoring           # Role for secret sync (secretsSync.namespaces)
     - server: https://kubernetes.default.svc
       namespace: observability        # Role for secret sync (secretsSync.namespaces)
