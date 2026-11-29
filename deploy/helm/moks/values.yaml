@@ -6,7 +6,7 @@
 resourceGroup: all
 
 image:
-  repository: registry.jithendar.com/jithendar/moks
+  repository: ghcr.io/mrjithendar/moks
   # mk4 runs tag latest. A digest (sha256:...), if set, replaces the tag.
   digest: ""
   tag: ""
@@ -86,7 +86,7 @@ crewai:
   worker:
     replicas: 1
     image:
-      repository: ""        # empty: image.repository with -crewai appended (moks-crewai in Harbor)
+      repository: ""        # empty: image.repository with -crewai appended (moks-crewai on ghcr.io)
       tag: ""               # empty: image.tag
     resources:
       requests: {cpu: 100m, memory: 384Mi}
@@ -318,7 +318,7 @@ sessions:
 reranker:
   enabled: false
   image:
-    repository: registry.jithendar.com/jithendar/moks-reranker
+    repository: ghcr.io/mrjithendar/moks-reranker
     tag: latest             # CI moves it on every master build. Pods get it when they restart (docs/RELEASES.md).
     digest: ""              # if set, replaces the tag
   model:                    # must equal what the service reports, or search keeps its existing order
@@ -354,7 +354,7 @@ reranker:
 embedder:
   enabled: false
   image:
-    repository: registry.jithendar.com/jithendar/moks-embedder
+    repository: ghcr.io/mrjithendar/moks-embedder
     tag: latest             # CI moves it on every master build. Pods get it when they restart (docs/RELEASES.md).
     digest: ""              # if set, replaces the tag
   model:                    # what embedder.lock.json pins; the configuration's connection test compares it with /info
@@ -381,7 +381,7 @@ terminal:
   enabled: false
   namespace: ""          # empty: the release namespace (sessions.quota applies); a name gives shells a namespace of their own
   image:
-    repository: registry.jithendar.com/jithendar/moks-terminal
+    repository: ghcr.io/mrjithendar/moks-terminal
     tag: latest            # CI moves it on every master build; session pods pull it (Always) when they start
     digest: ""             # if set, replaces the tag (session pods then use IfNotPresent)
   imagePullSecrets: []     # must exist in terminal.namespace
@@ -440,7 +440,7 @@ logCollector:
   namespace: monitoring
 
 # Grant the ECR pull-secret refresher (tools ecr-refresh) access to this namespace's ecr-pull Secret. Unused since
-# images moved to Harbor (harbor-pull never expires); kept for clusters still on ECR.
+# images left ECR (they are public on ghcr.io); kept for clusters still on ECR.
 ecrRefresh:
   enabled: false
   serviceAccount: ecr-refresh

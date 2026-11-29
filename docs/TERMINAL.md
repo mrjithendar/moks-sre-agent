@@ -125,7 +125,7 @@ The engineer asks a question. The model receives that question and the session's
 
 ## The image
 
-`deploy/terminal/Dockerfile` pins the base by digest and AWS CLI and kubectl by version and SHA-256 for arm64 and amd64. Debian packages come from `deb.debian.org` with pending security upgrades applied, so a release is pinned by the image digest CI reports; `--build-arg DEBIAN_SNAPSHOT=<YYYYMMDDTHHMMSSZ>` builds against a fixed archive snapshot instead (it stopped being the default when snapshot.debian.org was down on 2026-11-05). kubectl 1.37 matches mk4, whose nodes are arm64. Sessions run `moks-terminal:latest` from Harbor and pull it as each session starts; `terminal.image.digest`, if set, pins one build instead.
+`deploy/terminal/Dockerfile` pins the base by digest and AWS CLI and kubectl by version and SHA-256 for arm64 and amd64. Debian packages come from `deb.debian.org` with pending security upgrades applied, so a release is pinned by the image digest CI reports; `--build-arg DEBIAN_SNAPSHOT=<YYYYMMDDTHHMMSSZ>` builds against a fixed archive snapshot instead (it stopped being the default when snapshot.debian.org was down on 2026-11-05). kubectl 1.37 matches mk4, whose nodes are arm64. Sessions run `moks-terminal:latest` from ghcr.io and pull it as each session starts; `terminal.image.digest`, if set, pins one build instead.
 
 **To update:** change the versions, base digest and checksums in the Dockerfile, in a pull request. Hashes come from `https://dl.k8s.io/release/<version>/bin/linux/<arch>/kubectl.sha256` and from hashing `https://awscli.amazonaws.com/awscli-exe-linux-<arch>-<version>.zip`. CI builds both architectures, runs the image read-only and unprivileged, scans it with Trivy (failing on fixable HIGH or CRITICAL findings, except those in `deploy/terminal/.trivyignore`, which expire), and runs `scripts/terminal-isolation-test.sh` on kind. After the merge, CI pushes `registry.jithendar.com/jithendar/moks-terminal:latest` and reports its digest; the next session runs it. Rebuild at least monthly for security updates.
 
@@ -136,11 +136,11 @@ The engineer asks a question. The model receives that question and the session's
 Each step here is a change to AWS or to mk4, and is yours to run.
 
 1. **Terraform:** set `terminal_enabled = true` and apply. It also creates the `moks-terminal` repository and lets CI push there.
-2. **Image:** merge; CI pushes `moks-terminal:latest` to Harbor.
+2. **Image:** merge; CI pushes `moks-terminal:latest` to ghcr.io.
 3. **Migration:** take and verify a backup, then deploy so that migration 0023 runs. It adds `terminal_sessions` and widens the list of allowed roles.
 4. **Key, database role and Secret:** run `scripts/create-terminal-secrets.sh`. It creates a key for `moks-terminal-gateway`, sets the `moks_terminal` password and grants through `moks db-grants`, and writes `moks-terminal-secrets`. Add `ROTATE=1` to replace them. Do not reuse `moks-mk4-runtime`.
-5. **Pull secret:** `harbor-pull` in `moks-sre` (where sessions run) from the tools repository: `python3 deploy/minikube/harbor/registry.py pull-secrets --namespace moks-sre` (`scripts/enable-terminal.sh` does this too).
-6. **Values:** set `terminal.enabled`, `terminal.imagePullSecrets: [harbor-pull]`, `terminal.profiles`, `terminal.kubernetes.namespaces` and `terminal.network`.
+5. **Pull secret:** none. `moks-terminal` is a public package on ghcr.io.
+6. **Values:** set `terminal.enabled`, `terminal.profiles`, `terminal.kubernetes.namespaces` and `terminal.network`.
 7. **Argo:** apply `deploy/argocd/hetzner/project.yaml`, then sync `moks-root`, `moks-terminal` and `moks-routing` without prune. `deploy/argocd/hetzner/apps/moks-terminal.yaml` is the only terminal Application. On EKS it is `deploy/argocd/eks/optional/roboshop-demo-moks-terminal.yaml`, applied by hand with `deploy/argocd/eks/project.yaml`. The VPC CNI there runs with network policy off, so on EKS the database and API lines of `moks-verify-isolation` can pass only through the mesh, and unmeshed Services stay reachable until enforcement is on.
 8. **Grant** the `terminal` role to one person, and open a session.
 9. **Verify on that cluster,** from inside the session:

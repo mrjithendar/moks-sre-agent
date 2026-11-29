@@ -7,8 +7,8 @@ been run against the cluster yet; each step says what it changes.
 ## 0. Prerequisites
 
 - `kubectl`, `helm` ≥ 3.14, `aws` CLI, `argocd` CLI (optional), and access to `mk4`.
-- Harbor at `registry.jithendar.com` (tools repository, `deploy/minikube/harbor`). Every MOKS image is
-  `registry.jithendar.com/jithendar/<image>:latest`.
+- Every MOKS image is `ghcr.io/mrjithendar/<image>:latest`, a public package on GitHub's container registry: no
+  pull secret.
 - Capacity: MOKS needs about 0.5 CPU and 1 GiB in steady state (2 API pods, 1 worker,
   PostgreSQL). Knowledge search runs in PostgreSQL (full text + pgvector), so it adds no pods; OpenSearch
   (~2.5 GiB) ran on mk4 until 2026-11-19.
@@ -26,20 +26,17 @@ This creates an IAM user for MOKS's Bedrock calls; that user has no key yet (ste
 [../deploy/terraform/README.md](../deploy/terraform/README.md). Images no longer go to ECR.
 
 CI (`.github/workflows/ci.yml`) tests every push, then on `master` builds the arm64 images and pushes each as
-`latest` to Harbor, logged in as robot `robot$jithendar+moks`. Its secrets `HARBOR_USERNAME` and `HARBOR_PASSWORD`
-come from the tools repository: `python3 deploy/minikube/harbor/registry.py ci-robots --robot moks`. CI never
+`latest` to `ghcr.io/mrjithendar` with the run's own `GITHUB_TOKEN`; there is no registry secret. CI never
 touches the cluster except through the deploy job. Push this repository and wait for the `release` job, whose
 summary prints the commit and image digest.
 
-## 2. Namespace and pull secret
+## 2. Namespace
 
 ```sh
 kubectl --context mk4 create namespace moks-sre
-# Secret harbor-pull (read-only robot$k8s-pull, never expires), from the tools repository:
-python3 deploy/minikube/harbor/registry.py pull-secrets --namespace moks-sre
 ```
 
-Nothing refreshes it, because it does not expire. Fill a namespace that lacks it with tools `deploy/minikube/harbor/registry.py pull-secrets`.
+The images are public, so no pull secret is needed.
 
 ## 3. Secrets (never committed)
 
@@ -305,7 +302,7 @@ the kubernetes repository, so the old copy keeps serving until that change is ap
      pod-security.kubernetes.io/enforce=baseline pod-security.kubernetes.io/warn=restricted
    copy() { kubectl -n moks get secret "$1" -o json \
      | jq --arg ns "$2" '{apiVersion, kind, type, data, metadata: {name: .metadata.name, namespace: $ns}}' | kubectl create -f -; }
-   for s in harbor-pull moks-secrets moks-reranker-secrets moks-terminal-secrets moks-secret-sync; do copy "$s" moks-sre; done
+   for s in moks-secrets moks-reranker-secrets moks-terminal-secrets moks-secret-sync; do copy "$s" moks-sre; done
    kubectl -n argocd patch appproject moks --type json \
      -p '[{"op":"add","path":"/spec/destinations/-","value":{"server":"https://kubernetes.default.svc","namespace":"moks-sre"}}]'
    ```

@@ -715,8 +715,8 @@ def test_session_pods_pull_a_tag_every_time_and_a_digest_once():
                                   environment="mk4", pod_name="moks-term-x", pod_namespace="moks-sre-terminals",
                                   expires_at=datetime.now(timezone.utc), image=image)
         return pod_manifest(session)["spec"]["containers"][0]["imagePullPolicy"]
-    assert policy("registry.jithendar.com/jithendar/moks-terminal:latest") == "Always"
-    assert policy("registry.jithendar.com/jithendar/moks-terminal@sha256:" + "a" * 64) == "IfNotPresent"
+    assert policy("ghcr.io/mrjithendar/moks-terminal:latest") == "Always"
+    assert policy("ghcr.io/mrjithendar/moks-terminal@sha256:" + "a" * 64) == "IfNotPresent"
 
 
 def test_session_pods_stay_out_of_the_mesh_in_the_shared_namespace():

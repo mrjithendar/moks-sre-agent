@@ -9,7 +9,8 @@ name: moks
 # crewai  -> pull requests and pushes: the backend suite again on the CrewAI dependency set (pydantic 2.12.5 + crewai,
 #            backend/requirements-crewai.txt), which is what an image built with MOKS_CREWAI=true runs
 # release -> default branch, after check passed on that commit: build the arm64 image once and push it as latest,
-#            the only tag. The commit is baked in.
+#            the only tag. The commit is baked in. Every image goes to ghcr.io/mrjithendar with the run's own
+#            GITHUB_TOKEN; the packages are public, so a cluster pulls them without a secret.
 # release-crewai -> the same image with the CrewAI extra (MOKS_CREWAI=true), pushed as moks-crewai:latest, after
 #            check and crewai passed. mk4 runs it only when values-hetzner.yaml points image.repository there
 #            (docs/crewai-investigation.md).
@@ -225,23 +226,22 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      packages: write
     env:
-      REGISTRY: registry.jithendar.com/jithendar
+      REGISTRY: ghcr.io/mrjithendar
+      SOURCE_LABEL: org.opencontainers.image.source=https://github.com/${{ github.repository }}
       REPOSITORY: moks
     steps:
       - uses: actions/checkout@v7
-      # Harbor robot robot$jithendar+moks (push and pull in project jithendar only), set as these repository secrets
-      # by tools deploy/minikube/harbor/registry.py ci-robots.
-      - name: Log in to Harbor
+      - name: Log in to GitHub's container registry
         env:
-          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
-          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
-        run: printf '%s' "$HARBOR_PASSWORD" | docker login registry.jithendar.com --username "$HARBOR_USERNAME" --password-stdin
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
       - name: Build, smoke-test and push
         run: |
           # One tag, latest. The commit is inside the image (GIT_COMMIT, reported by /moks/api/health), not in the tag.
           IMAGE="$REGISTRY/$REPOSITORY:latest"
-          docker build --build-arg GIT_COMMIT=${{ github.sha }} -t "$IMAGE" .
+          docker build --label "$SOURCE_LABEL" --build-arg GIT_COMMIT=${{ github.sha }} -t "$IMAGE" .
           # The image must start and answer its probes without a database (readyz reports 503).
           docker run -d --name smoke -e MOKS_ENV=development -e MOKS_AUTH_MODE=local -p 8080:8080 "$IMAGE"
           for i in $(seq 1 30); do curl -fsS localhost:8080/healthz && break; sleep 1; done
@@ -267,22 +267,21 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      packages: write
     env:
-      REGISTRY: registry.jithendar.com/jithendar
+      REGISTRY: ghcr.io/mrjithendar
+      SOURCE_LABEL: org.opencontainers.image.source=https://github.com/${{ github.repository }}
       REPOSITORY: moks-crewai
     steps:
       - uses: actions/checkout@v7
-      # Harbor robot robot$jithendar+moks (push and pull in project jithendar only), set as these repository secrets
-      # by tools deploy/minikube/harbor/registry.py ci-robots.
-      - name: Log in to Harbor
+      - name: Log in to GitHub's container registry
         env:
-          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
-          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
-        run: printf '%s' "$HARBOR_PASSWORD" | docker login registry.jithendar.com --username "$HARBOR_USERNAME" --password-stdin
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
       - name: Build, smoke-test and push
         run: |
           IMAGE="$REGISTRY/$REPOSITORY:latest"
-          docker build --build-arg GIT_COMMIT=${{ github.sha }} --build-arg MOKS_CREWAI=true -t "$IMAGE" .
+          docker build --label "$SOURCE_LABEL" --build-arg GIT_COMMIT=${{ github.sha }} --build-arg MOKS_CREWAI=true -t "$IMAGE" .
           # As in the pods: read-only root, no home directory, no network. crewai must import at the pinned version
           # with its telemetry off, or the capability would report it unavailable.
           docker run --rm --read-only --tmpfs /tmp --network none --entrypoint python "$IMAGE" -c \
@@ -447,23 +446,22 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      packages: write
     env:
-      REGISTRY: registry.jithendar.com/jithendar
+      REGISTRY: ghcr.io/mrjithendar
+      SOURCE_LABEL: org.opencontainers.image.source=https://github.com/${{ github.repository }}
       REPOSITORY: moks-reranker
     steps:
       - uses: actions/checkout@v7
-      # Harbor robot robot$jithendar+moks (push and pull in project jithendar only), set as these repository secrets
-      # by tools deploy/minikube/harbor/registry.py ci-robots.
-      - name: Log in to Harbor
+      - name: Log in to GitHub's container registry
         env:
-          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
-          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
-        run: printf '%s' "$HARBOR_PASSWORD" | docker login registry.jithendar.com --username "$HARBOR_USERNAME" --password-stdin
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
       - name: Build, smoke-test and push
         working-directory: reranker
         run: |
           IMAGE="$REGISTRY/$REPOSITORY:latest"
-          docker build --build-arg GIT_COMMIT=${{ github.sha }} -t "$IMAGE" .
+          docker build --label "$SOURCE_LABEL" --build-arg GIT_COMMIT=${{ github.sha }} -t "$IMAGE" .
           # No network, so a runtime download would fail here rather than in production.
           docker run -d --name smoke -e RERANKER_TOKEN=ci -e RERANKER_METRICS_PORT=0 --network none --read-only --tmpfs /tmp --user 10001:10001 "$IMAGE"
           docker exec smoke python -c "
@@ -500,21 +498,22 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      packages: write
     env:
-      REGISTRY: registry.jithendar.com/jithendar
+      REGISTRY: ghcr.io/mrjithendar
+      SOURCE_LABEL: org.opencontainers.image.source=https://github.com/${{ github.repository }}
       REPOSITORY: moks-embedder
     steps:
       - uses: actions/checkout@v7
-      - name: Log in to Harbor
+      - name: Log in to GitHub's container registry
         env:
-          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
-          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
-        run: printf '%s' "$HARBOR_PASSWORD" | docker login registry.jithendar.com --username "$HARBOR_USERNAME" --password-stdin
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
       - name: Build, smoke-test and push
         working-directory: reranker
         run: |
           IMAGE="$REGISTRY/$REPOSITORY:latest"
-          docker build --build-arg GIT_COMMIT=${{ github.sha }} --build-arg MODEL_LOCK=embedder.lock.json -t "$IMAGE" .
+          docker build --label "$SOURCE_LABEL" --build-arg GIT_COMMIT=${{ github.sha }} --build-arg MODEL_LOCK=embedder.lock.json -t "$IMAGE" .
           # No network, so a runtime download would fail here rather than in production. A real /embed proves the
           # image serves vectors of the size and unit length search expects.
           docker run -d --name smoke -e RERANKER_TOKEN=ci -e RERANKER_METRICS_PORT=0 --network none --read-only --tmpfs /tmp --user 10001:10001 "$IMAGE"
@@ -554,21 +553,20 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      packages: write
     env:
-      REGISTRY: registry.jithendar.com/jithendar
+      REGISTRY: ghcr.io/mrjithendar
+      SOURCE_LABEL: org.opencontainers.image.source=https://github.com/${{ github.repository }}
       REPOSITORY: moks-terminal
     steps:
       - uses: actions/checkout@v7
-      # Harbor robot robot$jithendar+moks (push and pull in project jithendar only), set as these repository secrets
-      # by tools deploy/minikube/harbor/registry.py ci-robots.
-      - name: Log in to Harbor
+      - name: Log in to GitHub's container registry
         env:
-          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
-          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
-        run: printf '%s' "$HARBOR_PASSWORD" | docker login registry.jithendar.com --username "$HARBOR_USERNAME" --password-stdin
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069   # v4.4.1
       - name: Build and push for arm64 and amd64
         run: |
           IMAGE="$REGISTRY/$REPOSITORY:latest"
-          docker buildx build --platform linux/arm64,linux/amd64 --provenance=false --build-arg GIT_COMMIT=${{ github.sha }} -t "$IMAGE" --push --metadata-file meta.json deploy/terminal
+          docker buildx build --label "$SOURCE_LABEL" --platform linux/arm64,linux/amd64 --provenance=false --build-arg GIT_COMMIT=${{ github.sha }} -t "$IMAGE" --push --metadata-file meta.json deploy/terminal
           echo "pushed $IMAGE ($(python3 -c "import json;print(json.load(open('meta.json'))['containerimage.digest'])")). New sessions run it." >> "$GITHUB_STEP_SUMMARY"

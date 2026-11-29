@@ -1,10 +1,10 @@
 # roboshop-demo (EKS, 2 t4g.large arm64 nodes) behind Istio at https://eks.jithendar.com/moks
 image:
-  repository: registry.jithendar.com/jithendar/moks
+  repository: ghcr.io/mrjithendar/moks
   # Same release flow as mk4: CI moves latest, and pods get it when they restart (docs/RELEASES.md).
   tag: latest
   pullPolicy: Always
-imagePullSecrets: [{name: harbor-pull}]   # create it in moks first: tools deploy/minikube/harbor/registry.py pull-secrets --context <eks> --namespace moks-sre
+imagePullSecrets: []   # the images are public on ghcr.io
 
 publicUrl: https://eks.jithendar.com/moks
 basePath: /moks
@@ -100,7 +100,7 @@ diagnostics:
 # synced by hand, and docs/TERMINAL.md lists what must pass before anyone else is granted the role.
 terminal:
   enabled: false
-  imagePullSecrets: [harbor-pull]   # in the terminal namespace, like moks-sre above
+  imagePullSecrets: []   # the session image is public on ghcr.io
   profiles:
     - name: roboshop-demo-readonly
       label: roboshop-demo, read-only
@@ -131,6 +131,6 @@ networkPolicy:
     - namespace: istio-system
       ports: [80, 15012]   # kiali-prometheus, istiod for the sidecars
 
-# Off until docs/RERANKING.md's gates pass on real questions. Set reranker.enabled to run it (moks-reranker:latest from Harbor).
+# Off until docs/RERANKING.md's gates pass on real questions. Set reranker.enabled to run it (moks-reranker:latest from ghcr.io).
 reranker:
   enabled: false

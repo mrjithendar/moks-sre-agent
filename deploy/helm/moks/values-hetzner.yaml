@@ -1,10 +1,10 @@
 # mk4 (Hetzner k3s, arm64: jithendar-master1 and two workers) behind the Istio ingress gateway at https://jithendar.com/moks
 image:
-  repository: registry.jithendar.com/jithendar/moks
+  repository: ghcr.io/mrjithendar/moks
   # CI moves latest on every master build. Pods get it when they restart (docs/RELEASES.md).
   tag: latest
   pullPolicy: Always
-imagePullSecrets: [{name: harbor-pull}]   # robot$k8s-pull, never expires: tools deploy/minikube/harbor/registry.py pull-secrets
+imagePullSecrets: []   # the images are public on ghcr.io
 
 # Cluster backups. Velero itself is the Argo CD app in deploy/argocd/velero.yaml. Off on the k3s cluster until
 # Velero is installed: the chart's Roles need the velero namespace.
@@ -156,10 +156,10 @@ databaseBackups:
 diagnostics:
   enabled: true   # sessions run in moks-sre (values.yaml diagnostics.namespace)
 
-# Web terminal (docs/TERMINAL.md). Sessions run moks-terminal:latest from Harbor (values.yaml terminal.image).
+# Web terminal (docs/TERMINAL.md). Sessions run moks-terminal:latest from ghcr.io (values.yaml terminal.image).
 terminal:
   enabled: true
-  imagePullSecrets: [harbor-pull]   # in moks-sre, where sessions run: tools deploy/minikube/harbor/registry.py pull-secrets
+  imagePullSecrets: []   # the session image is public on ghcr.io
   profiles:
     - name: mk4-readonly
       label: mk4, read-only
@@ -203,7 +203,7 @@ logCollector:
   enabled: true         # monitoring/alloy; also add "moks" to Alloy's namespaces in the tools repo
 
 ecrRefresh:
-  enabled: false        # images come from Harbor with harbor-pull, which no job has to refresh
+  enabled: false        # images are public on ghcr.io: there is no pull secret to refresh
 
 # CrewAI workload investigation (docs/crewai-investigation.md). On: the moks-crewai Argo CD app runs its worker
 # on .../moks-crewai:latest; api and the other workers stay on .../moks.
@@ -239,4 +239,4 @@ embedder:
 secretsSync:
   enabled: true
   allowDelete: true   # delete verb on Secrets, for reviewed deletion plans (always someone else's approval); AWS deletion is the connector's allow_delete
-  namespaces: [harbor, jithendar, moks-sre, observability, monitoring, roboshop-ai]
+  namespaces: [jithendar, moks-sre, observability, monitoring, roboshop-ai]
