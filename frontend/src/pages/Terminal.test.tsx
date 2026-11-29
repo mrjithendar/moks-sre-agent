@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attachUrl, TerminalSocket } from "../terminalSocket";
@@ -82,31 +82,39 @@ describe("opening a terminal", () => {
   });
 });
 
+/** The buttons are on screen before the effect that opens the socket has run, so wait for the socket itself. */
+async function socket(): Promise<FakeSocket> {
+  await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+  return FakeSocket.all[0];
+}
+
 describe("a running session", () => {
   it("keeps the verified identity and scope on screen and warns before credentials expire", async () => {
     view();
     expect(await screen.findByText(/assumed-role\/moks-terminal-readonly/)).toBeTruthy();
     expect(screen.getByText("111122223333")).toBeTruthy();
     expect(screen.getByText("expire in 3 min")).toBeTruthy();
-    expect(FakeSocket.all[0].url).toContain("/moks/api/terminal/sessions/s1/attach");
+    expect((await socket()).url).toContain("/moks/api/terminal/sessions/s1/attach");
   });
   it("sends its size once connected", async () => {
     view();
     await screen.findByText("Copy selection");
-    FakeSocket.all[0].open();
-    expect(FakeSocket.all[0].sent).toContain(JSON.stringify({ type: "resize", cols: 80, rows: 24 }));
+    const ws = await socket();
+    ws.open();
+    expect(ws.sent).toContain(JSON.stringify({ type: "resize", cols: 80, rows: 24 }));
   });
   it("places a suggestion without running it", async () => {
     responses["/assist/terminal/s1"] = { suggestions: [{ command: "aws s3 ls", explanation: "Lists buckets." }], note: "" };
     view();
     await screen.findByText("Copy selection");
-    FakeSocket.all[0].open();
+    const ws = await socket();
+    ws.open();
     fireEvent.change(screen.getByLabelText("What do you want to find out?"), { target: { value: "list buckets" } });
     fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
     fireEvent.click(await screen.findByRole("button", { name: "Put at my prompt" }));
     expect(terminal.pasted).toEqual(["aws s3 ls"]);
     await screen.findByText(/press Enter to run it/);
-    expect(FakeSocket.all[0].sent.filter((m) => m instanceof Uint8Array)).toEqual([]);
+    expect(ws.sent.filter((m) => m instanceof Uint8Array)).toEqual([]);
   });
   it("shows why a session that ended is over, and opens no socket", async () => {
     responses["/terminal/sessions/s1"] = { ...ready, status: "ended", end_text: "The session ended after a period with no input." };

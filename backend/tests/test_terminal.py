@@ -450,6 +450,10 @@ async def test_a_second_window_takes_over(world, gw, gateway):
     sid = await opened(gw, env, h)
     first = Socket(gateway, sid, cookie(gw))
     await first.first()
+    # "accept" comes before the gateway records which window holds the session. Output reaching the first one shows it
+    # is attached; without this the second can be recorded first, and then it is the one taken over.
+    await fake_pods.stream.queue.put(b"$ ")
+    assert (await first.first())["bytes"] == b"$ "
     fake_pods.stream = FakeStream()
     second = Socket(gateway, sid, cookie(gw))
     await second.first()
