@@ -4,7 +4,7 @@
 # See docs/TERMINAL.md for updating it and for asking for another package.
 # Build context: deploy/terminal. Works on arm64 (mk4) and amd64 through BuildKit's TARGETARCH.
 
-FROM debian:trixie-20261104-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS base
+FROM debian:trixie-20261123-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS base
 # Debian packages come from deb.debian.org by default, so each build gets current security fixes; the image digest
 # that CI reports is what pins a release. DEBIAN_SNAPSHOT=<YYYYMMDDTHHMMSSZ> rebuilds against a fixed archive
 # snapshot instead, for a reproducible build. snapshot.debian.org was answering 504 for hours on 2026-11-05, which is
