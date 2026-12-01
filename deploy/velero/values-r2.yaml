@@ -3,7 +3,7 @@
 # Install per cluster (docs/CLUSTER_BACKUPS.md). Nothing here has been applied.
 initContainers:
   - name: velero-plugin-for-aws
-    image: velero/velero-plugin-for-aws:v1.14.4
+    image: velero/velero-plugin-for-aws:v1.15.0
     volumeMounts:
       - {name: plugins, mountPath: /target}
 upgradeCRDs: false           # the CRDs ship in the chart; Argo CD applies them, so no hook Job is needed
