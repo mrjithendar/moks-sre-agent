@@ -17,7 +17,7 @@ argon2-cffi==25.1.0
 prometheus_client==0.26.0
 opentelemetry-sdk==1.45.2
 opentelemetry-exporter-otlp-proto-http==1.45.2
-opentelemetry-instrumentation-fastapi==0.66b2
+opentelemetry-instrumentation-fastapi==0.66b3
 opentelemetry-instrumentation-httpx==0.66b2
 boto3==1.44.12
 cryptography==50.0.2
